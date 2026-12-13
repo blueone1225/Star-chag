@@ -1,0 +1,1247 @@
+<!DOCTYPE html>
+<html lang="zh-Hant-TW">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>星界秘儀：元素共鳴 - 卡牌對戰</title>
+  <style>
+    :root {
+      --bg-dark: #090a10;
+      --panel-bg: rgba(18, 22, 38, 0.88);
+      --gold: #f5c84c;
+      --fire: #ff5733;
+      --water: #33c4ff;
+      --thunder: #c74cff;
+      --astral: #ffe07d;
+      --text-main: #eef2ff;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      user-select: none;
+    }
+
+    body {
+      font-family: "Noto Sans TC", "Microsoft JhengHei", sans-serif;
+      background: radial-gradient(circle at 50% 20%, #1a1f3c 0%, #090a10 75%);
+      color: var(--text-main);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: space-between;
+      overflow-x: hidden;
+      padding: 12px;
+      position: relative;
+    }
+
+    /* 背景星塵裝飾 */
+    .bg-stars {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      background-image:
+        radial-gradient(1px 1px at 15% 25%, rgba(255, 255, 255, 0.45) 50%, transparent 100%),
+        radial-gradient(1.5px 1.5px at 72% 18%, rgba(245, 200, 76, 0.5) 50%, transparent 100%),
+        radial-gradient(1px 1px at 85% 65%, rgba(56, 189, 248, 0.45) 50%, transparent 100%),
+        radial-gradient(1.5px 1.5px at 30% 78%, rgba(232, 121, 249, 0.4) 50%, transparent 100%);
+      z-index: 0;
+    }
+
+    /* 頂部狀態列 */
+    .hud-bar {
+      width: 100%;
+      max-width: 960px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      background: var(--panel-bg);
+      border: 1px solid rgba(245, 200, 76, 0.35);
+      border-radius: 14px;
+      padding: 12px 20px;
+      box-shadow: 0 8px 32px rgba(0, 0, 0, 0.55);
+      backdrop-filter: blur(8px);
+      z-index: 2;
+    }
+
+    .fighter-box {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      width: 38%;
+    }
+
+    .fighter-box.enemy {
+      align-items: flex-end;
+    }
+
+    .fighter-name {
+      font-size: 1.05rem;
+      font-weight: 700;
+      letter-spacing: 1px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .hp-text {
+      font-size: 0.9rem;
+      color: #cbd5e1;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .hp-track {
+      width: 100%;
+      height: 14px;
+      background: #141829;
+      border-radius: 99px;
+      overflow: hidden;
+      border: 1px solid rgba(255, 255, 255, 0.18);
+    }
+
+    .hp-fill {
+      height: 100%;
+      transition: width 0.4s ease;
+      border-radius: 99px;
+    }
+
+    .player .hp-fill {
+      background: linear-gradient(90deg, #10b981, #34d399);
+    }
+
+    .enemy .hp-fill {
+      background: linear-gradient(90deg, #f43f5e, #fb7185);
+    }
+
+    .status-badges {
+      display: flex;
+      gap: 8px;
+      font-size: 0.85rem;
+      flex-wrap: wrap;
+    }
+
+    .badge {
+      padding: 2px 10px;
+      border-radius: 99px;
+      background: rgba(255, 255, 255, 0.08);
+      border: 1px solid rgba(255, 255, 255, 0.15);
+    }
+
+    .badge.shield {
+      color: #38bdf8;
+      border-color: rgba(56, 189, 248, 0.4);
+    }
+
+    .badge.ap {
+      color: var(--gold);
+      border-color: rgba(245, 200, 76, 0.5);
+      font-weight: bold;
+    }
+
+    .turn-indicator {
+      text-align: center;
+      font-weight: 800;
+      color: var(--gold);
+      text-shadow: 0 0 12px rgba(245, 200, 76, 0.5);
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .turn-title {
+      font-size: 0.78rem;
+      letter-spacing: 2px;
+      color: #94a3b8;
+    }
+
+    .turn-phase {
+      font-size: 1rem;
+      color: var(--gold);
+    }
+
+    /* 中央戰場與祭壇 */
+    .battlefield {
+      width: 100%;
+      max-width: 960px;
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 14px;
+      margin: 12px 0;
+      z-index: 2;
+    }
+
+    .battle-log {
+      background: rgba(10, 12, 22, 0.85);
+      border: 1px solid rgba(255, 255, 255, 0.15);
+      padding: 8px 22px;
+      border-radius: 99px;
+      font-size: 0.95rem;
+      color: #e2e8f0;
+      min-height: 38px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      box-shadow: 0 4px 16px rgba(0, 0, 0, 0.4);
+    }
+
+    .altar-zone {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 16px;
+      min-height: 225px;
+      padding: 16px 24px;
+      border-radius: 20px;
+      background: radial-gradient(ellipse at center, rgba(245, 200, 76, 0.08) 0%, rgba(15, 19, 34, 0.45) 70%);
+      border: 1px dashed rgba(245, 200, 76, 0.3);
+      flex-wrap: wrap;
+    }
+
+    .altar-slot {
+      width: 145px;
+      height: 205px;
+      border-radius: 14px;
+      border: 1px dashed rgba(255, 255, 255, 0.22);
+      background: rgba(9, 12, 24, 0.45);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: rgba(255, 255, 255, 0.35);
+      font-size: 0.85rem;
+      letter-spacing: 1px;
+    }
+
+    /* 覺醒奧義能量條 */
+    .awakening-wrap {
+      width: 100%;
+      max-width: 480px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      font-size: 0.85rem;
+      color: var(--astral);
+      font-weight: 700;
+    }
+
+    .awakening-bar {
+      flex: 1;
+      height: 10px;
+      background: #141829;
+      border-radius: 99px;
+      overflow: hidden;
+      border: 1px solid rgba(255, 224, 125, 0.35);
+    }
+
+    .awakening-fill {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, #f59e0b, #fef08a, #c084fc);
+      box-shadow: 0 0 12px #f59e0b;
+      transition: width 0.4s ease;
+    }
+
+    /* 手牌區 */
+    .hand-area {
+      width: 100%;
+      max-width: 980px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 12px;
+      z-index: 3;
+    }
+
+    .hand-cards {
+      display: flex;
+      justify-content: center;
+      gap: 14px;
+      flex-wrap: wrap;
+      min-height: 235px;
+      padding: 6px;
+    }
+
+    /* 精緻卡牌設計 */
+    .card {
+      width: 162px;
+      height: 230px;
+      border-radius: 14px;
+      position: relative;
+      cursor: pointer;
+      transition: transform 0.25s cubic-bezier(0.2, 0.8, 0.2, 1), box-shadow 0.25s ease;
+      transform-style: preserve-3d;
+      background: #131726;
+      padding: 3px;
+      box-shadow: 0 10px 25px rgba(0, 0, 0, 0.65);
+    }
+
+    .card.fire {
+      background: linear-gradient(135deg, #ff7b54, #991b1b, #ff5733);
+    }
+
+    .card.water {
+      background: linear-gradient(135deg, #38bdf8, #1e3a8a, #0284c7);
+    }
+
+    .card.thunder {
+      background: linear-gradient(135deg, #e879f9, #4c1d95, #9333ea);
+    }
+
+    .card.astral {
+      background: linear-gradient(135deg, #fde047, #d97706, #f472b6, #60a5fa);
+      box-shadow: 0 0 22px rgba(253, 224, 71, 0.45);
+    }
+
+    .card:hover {
+      transform: translateY(-16px) scale(1.06);
+      z-index: 10;
+    }
+
+    .card.disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+      filter: grayscale(0.5);
+    }
+
+    .card.disabled:hover {
+      transform: none;
+      box-shadow: 0 10px 25px rgba(0, 0, 0, 0.65);
+    }
+
+    .card-inner {
+      width: 100%;
+      height: 100%;
+      background: linear-gradient(180deg, #161b2e 0%, #0d101d 100%);
+      border-radius: 11px;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      position: relative;
+    }
+
+    .card-glare {
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(125deg, rgba(255, 255, 255, 0) 30%, rgba(255, 255, 255, 0.22) 50%, rgba(255, 255, 255, 0) 70%);
+      opacity: 0;
+      transition: opacity 0.25s;
+      pointer-events: none;
+      z-index: 4;
+    }
+
+    .card:hover .card-glare {
+      opacity: 1;
+    }
+
+    .card-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 6px 9px;
+      background: rgba(0, 0, 0, 0.45);
+    }
+
+    .card-cost {
+      width: 24px;
+      height: 24px;
+      border-radius: 50%;
+      background: radial-gradient(circle at 30% 30%, #fde047, #b45309);
+      color: #090a10;
+      font-weight: 900;
+      font-size: 0.85rem;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
+    .card-title {
+      font-size: 0.86rem;
+      font-weight: 700;
+      color: #fff;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .card-art {
+      height: 94px;
+      width: 100%;
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+      background: #0a0d18;
+    }
+
+    .card-art svg {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+
+    .card-tag {
+      position: absolute;
+      bottom: 4px;
+      right: 6px;
+      font-size: 0.68rem;
+      padding: 1px 6px;
+      border-radius: 4px;
+      background: rgba(0, 0, 0, 0.78);
+      border: 1px solid rgba(255, 255, 255, 0.25);
+      font-weight: bold;
+      color: #f8fafc;
+    }
+
+    .card-body {
+      flex: 1;
+      padding: 7px 9px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      background: linear-gradient(180deg, rgba(20, 25, 45, 0.9), rgba(10, 12, 22, 0.98));
+      border-top: 1px solid rgba(255, 255, 255, 0.1);
+    }
+
+    .card-desc {
+      font-size: 0.73rem;
+      line-height: 1.35;
+      color: #dbeafe;
+    }
+
+    .card-desc strong {
+      color: var(--gold);
+    }
+
+    .card-power {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 0.72rem;
+      color: #94a3b8;
+      border-top: 1px solid rgba(255, 255, 255, 0.08);
+      padding-top: 4px;
+    }
+
+    .power-val {
+      font-weight: 800;
+      font-size: 0.82rem;
+      color: #f87171;
+    }
+
+    /* 祭壇內卡牌縮小適配 */
+    .altar-slot .card {
+      width: 141px;
+      height: 201px;
+      cursor: default;
+      animation: popIn 0.3s cubic-bezier(0.18, 0.89, 0.32, 1.28);
+    }
+
+    .altar-slot .card:hover {
+      transform: none;
+    }
+
+    .altar-slot .card-art {
+      height: 76px;
+    }
+
+    .altar-slot .card-desc {
+      font-size: 0.68rem;
+      line-height: 1.28;
+    }
+
+    @keyframes popIn {
+      0% {
+        transform: scale(0.6) translateY(30px);
+        opacity: 0;
+      }
+      100% {
+        transform: scale(1) translateY(0);
+        opacity: 1;
+      }
+    }
+
+    .controls {
+      display: flex;
+      gap: 14px;
+      margin-top: 4px;
+    }
+
+    button {
+      padding: 10px 26px;
+      border-radius: 99px;
+      border: none;
+      font-size: 0.95rem;
+      font-weight: 700;
+      cursor: pointer;
+      transition: all 0.2s ease;
+      letter-spacing: 1px;
+    }
+
+    .btn-end {
+      background: linear-gradient(135deg, #f59e0b, #d97706);
+      color: #090a10;
+      box-shadow: 0 4px 18px rgba(245, 158, 11, 0.4);
+    }
+
+    .btn-end:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 6px 24px rgba(245, 158, 11, 0.65);
+    }
+
+    .btn-end:disabled {
+      opacity: 0.4;
+      cursor: not-allowed;
+      transform: none;
+    }
+
+    .btn-help {
+      background: rgba(255, 255, 255, 0.1);
+      color: #e2e8f0;
+      border: 1px solid rgba(255, 255, 255, 0.2);
+    }
+
+    .btn-help:hover {
+      background: rgba(255, 255, 255, 0.18);
+    }
+
+    .float-dmg {
+      position: fixed;
+      font-size: 2.2rem;
+      font-weight: 900;
+      color: #ff4d4d;
+      text-shadow: 0 0 15px rgba(255, 0, 0, 0.8), 2px 2px 0 #000;
+      pointer-events: none;
+      animation: floatUp 1s ease-out forwards;
+      z-index: 99;
+    }
+
+    @keyframes floatUp {
+      0% {
+        opacity: 1;
+        transform: translateY(0) scale(0.8);
+      }
+      30% {
+        transform: translateY(-25px) scale(1.2);
+      }
+      100% {
+        opacity: 0;
+        transform: translateY(-70px) scale(1);
+      }
+    }
+
+    .shake {
+      animation: screenShake 0.35s ease-in-out;
+    }
+
+    @keyframes screenShake {
+      0%, 100% { transform: translateX(0); }
+      20% { transform: translateX(-8px) rotate(-0.5deg); }
+      40% { transform: translateX(8px) rotate(0.5deg); }
+      60% { transform: translateX(-5px); }
+      80% { transform: translateX(5px); }
+    }
+
+    .modal {
+      position: fixed;
+      inset: 0;
+      background: rgba(5, 7, 14, 0.85);
+      backdrop-filter: blur(4px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      z-index: 100;
+      padding: 20px;
+    }
+
+    .modal.active {
+      display: flex;
+    }
+
+    .modal-box {
+      background: #14192d;
+      border: 1px solid var(--gold);
+      border-radius: 18px;
+      max-width: 480px;
+      width: 100%;
+      padding: 26px;
+      text-align: center;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.8);
+    }
+
+    .modal-box h2 {
+      color: var(--gold);
+      margin-bottom: 14px;
+      font-size: 1.5rem;
+    }
+
+    .modal-body {
+      color: #cbd5e1;
+      line-height: 1.65;
+      margin-bottom: 20px;
+      font-size: 0.95rem;
+      text-align: left;
+    }
+
+    .modal-body p {
+      margin-bottom: 10px;
+    }
+
+    /* 手機版適配 */
+    @media (max-width: 640px) {
+      .hud-bar {
+        padding: 10px 12px;
+      }
+      .fighter-name {
+        font-size: 0.9rem;
+        flex-wrap: wrap;
+      }
+      .altar-zone {
+        gap: 8px;
+        padding: 12px;
+        min-height: 175px;
+      }
+      .altar-slot {
+        width: 100px;
+        height: 150px;
+        font-size: 0.75rem;
+      }
+      .altar-slot .card {
+        width: 98px;
+        height: 148px;
+      }
+      .altar-slot .card-art {
+        height: 46px;
+      }
+      .altar-slot .card-desc {
+        font-size: 0.58rem;
+        line-height: 1.15;
+      }
+      .altar-slot .card-power {
+        display: none;
+      }
+      .card {
+        width: 145px;
+        height: 210px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="bg-stars"></div>
+
+  <!-- 頂部狀態列 -->
+  <header class="hud-bar">
+    <div class="fighter-box player" id="playerBox">
+      <div class="fighter-name">
+        <span>✨ 星詠者（你）</span>
+        <span class="hp-text" id="pHpText">25 / 25</span>
+      </div>
+      <div class="hp-track">
+        <div class="hp-fill" id="pHpBar" style="width: 100%;"></div>
+      </div>
+      <div class="status-badges">
+        <span class="badge ap">⚡ 星力：<span id="pAp">3</span>/3</span>
+        <span class="badge shield">🛡️ 護盾：<span id="pShield">0</span></span>
+      </div>
+    </div>
+
+    <div class="turn-indicator">
+      <div class="turn-title">TURN <span id="turnNum">1</span></div>
+      <div class="turn-phase" id="turnPhase">你的回合</div>
+    </div>
+
+    <div class="fighter-box enemy" id="enemyBox">
+      <div class="fighter-name">
+        <span class="hp-text" id="eHpText">28 / 28</span>
+        <span>🌑 深淵魔女</span>
+      </div>
+      <div class="hp-track">
+        <div class="hp-fill" id="eHpBar" style="width: 100%;"></div>
+      </div>
+      <div class="status-badges">
+        <span class="badge shield">🛡️ 護盾：<span id="eShield">0</span></span>
+      </div>
+    </div>
+  </header>
+
+  <!-- 中央戰場與祭壇 -->
+  <main class="battlefield">
+    <div class="battle-log" id="battleLog">
+      點擊下方手牌施放法術！注意卡牌的「連鎖條件」可打出爆發傷害。
+    </div>
+
+    <div class="altar-zone" aria-label="元素連鎖祭壇">
+      <div class="altar-slot" id="slot0">連鎖 I</div>
+      <div class="altar-slot" id="slot1">連鎖 II</div>
+      <div class="altar-slot" id="slot2">連鎖 III</div>
+    </div>
+
+    <div class="awakening-wrap">
+      <span>🌟 覺醒奧義</span>
+      <div class="awakening-bar">
+        <div class="awakening-fill" id="awakeBar" style="width: 0%;"></div>
+      </div>
+      <span id="awakeText">0%</span>
+    </div>
+  </main>
+
+  <!-- 底部手牌與控制區 -->
+  <section class="hand-area">
+    <div class="hand-cards" id="handCards"></div>
+    <div class="controls">
+      <button type="button" class="btn-help" onclick="toggleRules(true)">📖 玩法說明</button>
+      <button type="button" class="btn-end" id="endTurnBtn" onclick="endPlayerTurn()">結束回合 ➔</button>
+    </div>
+  </section>
+
+  <!-- 彈窗（規則說明 / 勝負結算） -->
+  <div class="modal" id="modal" role="dialog" aria-modal="true">
+    <div class="modal-box">
+      <h2 id="modalTitle">📖 玩法說明</h2>
+      <div class="modal-body" id="modalBody"></div>
+      <button type="button" class="btn-end" id="modalBtn">開始對決</button>
+    </div>
+  </div>
+
+  <script>
+    // 精緻 SVG 卡面插畫集
+    const ARTWORKS = {
+      phoenix: `
+        <svg viewBox="0 0 200 110" xmlns="http://www.w3.org/2000/svg">
+          <defs>
+            <radialGradient id="fireBg" cx="50%" cy="55%" r="60%">
+              <stop offset="0%" stop-color="#ff9a3c"/>
+              <stop offset="55%" stop-color="#b91c1c"/>
+              <stop offset="100%" stop-color="#1c0a0a"/>
+            </radialGradient>
+            <linearGradient id="phoenixWing" x1="0%" y1="0%" x2="100%" y2="100%">
+              <stop offset="0%" stop-color="#fef08a"/>
+              <stop offset="50%" stop-color="#f97316"/>
+              <stop offset="100%" stop-color="#dc2626"/>
+            </linearGradient>
+          </defs>
+          <rect width="200" height="110" fill="url(#fireBg)"/>
+          <circle cx="100" cy="58" r="38" fill="none" stroke="#fde047" stroke-width="1.2" stroke-dasharray="6 4" opacity="0.7"/>
+          <path d="M100 22 C88 38, 52 32, 32 54 C54 56, 72 64, 88 74 C76 82, 68 92, 66 100 C82 92, 92 86, 100 84 C108 86, 118 92, 134 100 C132 92, 124 82, 112 74 C128 64, 146 56, 168 54 C148 32, 112 38, 100 22 Z" fill="url(#phoenixWing)"/>
+          <path d="M100 15 L106 32 L100 44 L94 32 Z" fill="#fef9c3"/>
+          <circle cx="62" cy="30" r="2.2" fill="#fef08a"/>
+          <circle cx="140" cy="26" r="2.5" fill="#fde047"/>
+          <circle cx="126" cy="84" r="1.8" fill="#fed7aa"/>
+          <circle cx="74" cy="82" r="2" fill="#fed7aa"/>
+        </svg>
+      `,
+      leviathan: `
+        <svg viewBox="0 0 200 110" xmlns="http://www.w3.org/2000/svg">
+          <defs>
+            <linearGradient id="seaBg" x1="0%" y1="0%" x2="0%" y2="100%">
+              <stop offset="0%" stop-color="#0c4a6e"/>
+              <stop offset="65%" stop-color="#1e3a8a"/>
+              <stop offset="100%" stop-color="#090d16"/>
+            </linearGradient>
+            <linearGradient id="dragonScale" x1="0%" y1="0%" x2="100%" y2="100%">
+              <stop offset="0%" stop-color="#7dd3fc"/>
+              <stop offset="60%" stop-color="#0284c7"/>
+              <stop offset="100%" stop-color="#1d4ed8"/>
+            </linearGradient>
+          </defs>
+          <rect width="200" height="110" fill="url(#seaBg)"/>
+          <path d="M0 82 Q 35 66, 70 82 T 140 82 T 200 82 L 200 110 L 0 110 Z" fill="#0369a1" opacity="0.75"/>
+          <path d="M0 92 Q 45 78, 90 92 T 180 92 L 200 96 L 200 110 L 0 110 Z" fill="#38bdf8" opacity="0.45"/>
+          <path d="M55 95 C45 65, 65 30, 102 24 C124 20, 142 32, 146 46 C132 42, 122 46, 118 54 C128 56, 134 64, 128 74 C112 72, 98 62, 94 50 C82 58, 80 78, 92 95 Z" fill="url(#dragonScale)"/>
+          <polygon points="102,16 108,26 96,26" fill="#bae6fd"/>
+          <polygon points="84,22 92,30 80,32" fill="#7dd3fc"/>
+          <circle cx="126" cy="34" r="2.6" fill="#fef08a"/>
+        </svg>
+      `,
+      valkyrie: `
+        <svg viewBox="0 0 200 110" xmlns="http://www.w3.org/2000/svg">
+          <defs>
+            <radialGradient id="thunderBg" cx="50%" cy="45%" r="65%">
+              <stop offset="0%" stop-color="#6b21a8"/>
+              <stop offset="60%" stop-color="#2e1065"/>
+              <stop offset="100%" stop-color="#090714"/>
+            </radialGradient>
+          </defs>
+          <rect width="200" height="110" fill="url(#thunderBg)"/>
+          <polygon points="100,12 136,55 100,98 64,55" fill="none" stroke="#d8b4fe" stroke-width="1.4" opacity="0.65"/>
+          <circle cx="100" cy="55" r="28" fill="none" stroke="#f0abfc" stroke-width="1" stroke-dasharray="4 3"/>
+          <path d="M108 10 L82 54 L102 54 L88 100 L124 48 L103 48 Z" fill="#f5d0fe" stroke="#e879f9" stroke-width="1.5"/>
+          <path d="M44 26 L56 44 L48 46 L60 66" fill="none" stroke="#c084fc" stroke-width="2" stroke-linecap="round"/>
+          <path d="M156 26 L144 44 L152 46 L140 66" fill="none" stroke="#c084fc" stroke-width="2" stroke-linecap="round"/>
+        </svg>
+      `,
+      eclipse: `
+        <svg viewBox="0 0 200 110" xmlns="http://www.w3.org/2000/svg">
+          <defs>
+            <radialGradient id="astralBg" cx="50%" cy="50%" r="60%">
+              <stop offset="0%" stop-color="#fef08a"/>
+              <stop offset="30%" stop-color="#d97706"/>
+              <stop offset="70%" stop-color="#4c1d95"/>
+              <stop offset="100%" stop-color="#090a10"/>
+            </radialGradient>
+          </defs>
+          <rect width="200" height="110" fill="url(#astralBg)"/>
+          <ellipse cx="100" cy="55" rx="74" ry="18" transform="rotate(-18 100 55)" fill="none" stroke="#fde047" stroke-width="2" opacity="0.85"/>
+          <ellipse cx="100" cy="55" rx="74" ry="18" transform="rotate(18 100 55)" fill="none" stroke="#f472b6" stroke-width="1.6" opacity="0.8"/>
+          <circle cx="100" cy="55" r="24" fill="#fef08a"/>
+          <circle cx="100" cy="55" r="20" fill="#0f172a"/>
+          <path d="M100 14 L103 26 L115 29 L103 32 L100 44 L97 32 L85 29 L97 26 Z" fill="#ffffff"/>
+          <circle cx="42" cy="24" r="2" fill="#fef08a"/>
+          <circle cx="160" cy="82" r="2.2" fill="#f472b6"/>
+        </svg>
+      `,
+      mirror: `
+        <svg viewBox="0 0 200 110" xmlns="http://www.w3.org/2000/svg">
+          <defs>
+            <radialGradient id="shieldBg" cx="50%" cy="50%" r="60%">
+              <stop offset="0%" stop-color="#0284c7"/>
+              <stop offset="65%" stop-color="#1e293b"/>
+              <stop offset="100%" stop-color="#090d16"/>
+            </radialGradient>
+            <linearGradient id="crystalShield" x1="0%" y1="0%" x2="100%" y2="100%">
+              <stop offset="0%" stop-color="#e0f2fe"/>
+              <stop offset="50%" stop-color="#38bdf8"/>
+              <stop offset="100%" stop-color="#0369a1"/>
+            </linearGradient>
+          </defs>
+          <rect width="200" height="110" fill="url(#shieldBg)"/>
+          <circle cx="100" cy="55" r="42" fill="none" stroke="#7dd3fc" stroke-width="1" opacity="0.45"/>
+          <circle cx="100" cy="55" r="33" fill="none" stroke="#38bdf8" stroke-width="1.5" stroke-dasharray="8 4" opacity="0.75"/>
+          <path d="M100 20 L132 34 L126 68 C122 82, 100 92, 100 92 C100 92, 78 82, 74 68 L68 34 Z" fill="url(#crystalShield)" stroke="#f0f9ff" stroke-width="1.8"/>
+          <path d="M100 26 L100 86 M74 48 L126 48" stroke="#e0f2fe" stroke-width="1.2" opacity="0.7"/>
+        </svg>
+      `
+    };
+
+    // 基礎卡池定義
+    const CARD_POOL = [
+      {
+        id: "ember_strike",
+        name: "紅蓮業火",
+        element: "fire",
+        tag: "熾焰",
+        cost: 1,
+        baseDmg: 4,
+        art: "phoenix",
+        desc: "造成 4 點傷害。若為本回合第 1 張牌，額外獲得 <strong>+1 星力</strong>。",
+        play: (state) => {
+          let dmg = 4;
+          if (state.playedThisTurn.length === 0) {
+            state.pAp += 1;
+            logMsg("🔥 紅蓮起手！額外回復 1 點星力！");
+          } else {
+            logMsg("🔥 施放紅蓮業火，造成 4 點火焰傷害！");
+          }
+          dealDamage("enemy", dmg);
+        }
+      },
+      {
+        id: "meteor_fall",
+        name: "星隕爆裂",
+        element: "fire",
+        tag: "熾焰",
+        cost: 2,
+        baseDmg: 6,
+        art: "phoenix",
+        desc: "造成 6 點傷害。<strong>連鎖【熾焰】</strong>：傷害翻倍為 12 點！",
+        play: (state) => {
+          const hasFire = state.playedThisTurn.some(c => c.element === "fire");
+          const dmg = hasFire ? 12 : 6;
+          if (hasFire) {
+            logMsg("☄️ 熾焰共鳴！星隕爆裂造成雙倍 12 點暴擊！");
+          } else {
+            logMsg("☄️ 召喚隕星墜落，造成 6 點傷害！");
+          }
+          dealDamage("enemy", dmg);
+        }
+      },
+      {
+        id: "tidal_shield",
+        name: "滄海星幕",
+        element: "water",
+        tag: "潮汐",
+        cost: 1,
+        baseDmg: 0,
+        art: "mirror",
+        desc: "獲得 <strong>5 點護盾</strong>，並抽 1 張牌。",
+        play: (state) => {
+          state.pShield += 5;
+          drawCards(1);
+          logMsg("🌊 滄海星幕展開，獲得 5 點護盾並抽取 1 張牌！");
+        }
+      },
+      {
+        id: "abyss_wave",
+        name: "深淵怒濤",
+        element: "water",
+        tag: "潮汐",
+        cost: 1,
+        baseDmg: 3,
+        art: "leviathan",
+        desc: "造成 3 點傷害。<strong>連鎖【潮汐】</strong>：附加等同當前護盾的傷害。",
+        play: (state) => {
+          const hasWater = state.playedThisTurn.some(c => c.element === "water");
+          const bonus = hasWater ? state.pShield : 0;
+          if (hasWater) {
+            logMsg("🐉 潮汐連鎖！附加護盾值 +" + bonus + " 點衝擊！");
+          } else {
+            logMsg("🌊 捲起深淵怒濤，造成 3 點傷害！");
+          }
+          dealDamage("enemy", 3 + bonus);
+        }
+      },
+      {
+        id: "arc_flash",
+        name: "紫電瞬閃",
+        element: "thunder",
+        tag: "雷霆",
+        cost: 0,
+        baseDmg: 2,
+        art: "valkyrie",
+        desc: "<strong>0 費速攻！</strong>造成 2 點傷害，覺醒值額外 +15%。",
+        play: (state) => {
+          addAwakening(15);
+          dealDamage("enemy", 2);
+          logMsg("⚡ 紫電瞬閃！零消耗突襲並加速覺醒！");
+        }
+      },
+      {
+        id: "thunder_judgment",
+        name: "天罰雷戟",
+        element: "thunder",
+        tag: "雷霆",
+        cost: 2,
+        baseDmg: 5,
+        art: "valkyrie",
+        desc: "造成 5 點傷害。本回合每打出過 1 張牌，<strong>傷害 +3</strong>。",
+        play: (state) => {
+          const bonus = state.playedThisTurn.length * 3;
+          logMsg("⛈️ 天罰雷戟！累積連鎖加成 +" + bonus + " 點傷害！");
+          dealDamage("enemy", 5 + bonus);
+        }
+      }
+    ];
+
+    // 覺醒終極奧義卡
+    const ULTIMATE_CARD = {
+      id: "genesis_end",
+      name: "SSR 創世終焉",
+      element: "astral",
+      tag: "奧義",
+      cost: 0,
+      baseDmg: 16,
+      art: "eclipse",
+      desc: "<strong>【覺醒奧義】</strong>無視護盾造成 16 點真實傷害，並回復 5 點生命！",
+      play: (state) => {
+        state.pHp = Math.min(state.pMaxHp, state.pHp + 5);
+        state.eHp = Math.max(0, state.eHp - 16);
+        showFloatDmg(16, true);
+        document.body.classList.add("shake");
+        setTimeout(() => document.body.classList.remove("shake"), 350);
+        logMsg("🌟 奧義解放【創世終焉】！貫穿防禦造成 16 點真實傷害！");
+      }
+    };
+
+    let state = {};
+
+    function initGame() {
+      state = {
+        turn: 1,
+        pHp: 25,
+        pMaxHp: 25,
+        pAp: 3,
+        pShield: 0,
+        eHp: 28,
+        eMaxHp: 28,
+        eShield: 0,
+        awakening: 0,
+        hand: [],
+        playedThisTurn: [],
+        isPlayerTurn: true,
+        gameOver: false
+      };
+
+      document.getElementById("turnPhase").textContent = "你的回合";
+      document.getElementById("endTurnBtn").disabled = false;
+      clearAltar();
+      drawCards(4);
+      updateUI();
+      logMsg("對決開始！點擊手牌施放法術，善用連鎖打出高額傷害。");
+    }
+
+    function drawCards(count) {
+      for (let i = 0; i < count; i++) {
+        if (state.hand.length >= 5) break;
+        const template = CARD_POOL[Math.floor(Math.random() * CARD_POOL.length)];
+        state.hand.push({
+          ...template,
+          uid: Math.random().toString(36).slice(2, 10)
+        });
+      }
+    }
+
+    function addAwakening(amount) {
+      state.awakening = Math.min(100, state.awakening + amount);
+      if (state.awakening >= 100) {
+        state.awakening = 0;
+        if (state.hand.length < 6) {
+          state.hand.push({
+            ...ULTIMATE_CARD,
+            uid: Math.random().toString(36).slice(2, 10)
+          });
+          logMsg("✨ 星辰共鳴達成 100%！獲得終極奧義卡【SSR 創世終焉】！");
+        }
+      }
+    }
+
+    function dealDamage(target, amount) {
+      if (target === "enemy") {
+        let dmg = amount;
+        if (state.eShield > 0) {
+          const blocked = Math.min(state.eShield, dmg);
+          state.eShield -= blocked;
+          dmg -= blocked;
+        }
+        state.eHp = Math.max(0, state.eHp - dmg);
+        showFloatDmg(amount, true);
+        if (amount >= 8) {
+          document.body.classList.add("shake");
+          setTimeout(() => document.body.classList.remove("shake"), 350);
+        }
+      } else {
+        let dmg = amount;
+        if (state.pShield > 0) {
+          const blocked = Math.min(state.pShield, dmg);
+          state.pShield -= blocked;
+          dmg -= blocked;
+        }
+        state.pHp = Math.max(0, state.pHp - dmg);
+        showFloatDmg(amount, false);
+      }
+    }
+
+    function playCard(uid) {
+      if (!state.isPlayerTurn || state.gameOver) return;
+      if (state.playedThisTurn.length >= 3) {
+        logMsg("⚠️ 祭壇已放滿 3 張牌，請點擊「結束回合」！");
+        return;
+      }
+
+      const idx = state.hand.findIndex(c => c.uid === uid);
+      if (idx === -1) return;
+
+      const card = state.hand[idx];
+      if (state.pAp < card.cost) {
+        logMsg("⚠️ 星力不足，無法施放這張牌！");
+        return;
+      }
+
+      state.pAp -= card.cost;
+      state.hand.splice(idx, 1);
+
+      const slotIndex = state.playedThisTurn.length;
+      const slotEl = document.getElementById("slot" + slotIndex);
+      slotEl.innerHTML = createCardHTML(card, false);
+
+      card.play(state);
+      state.playedThisTurn.push(card);
+
+      if (card.id !== "genesis_end") {
+        addAwakening(25);
+      }
+
+      updateUI();
+      checkGameOver();
+    }
+
+    function endPlayerTurn() {
+      if (!state.isPlayerTurn || state.gameOver) return;
+      state.isPlayerTurn = false;
+      document.getElementById("turnPhase").textContent = "深淵魔女行動中...";
+      document.getElementById("endTurnBtn").disabled = true;
+
+      setTimeout(() => {
+        if (state.gameOver) return;
+        enemyTurn();
+      }, 850);
+    }
+
+    function enemyTurn() {
+      state.eShield = 0;
+      const actionRoll = Math.random();
+
+      if (actionRoll < 0.35) {
+        const atk = 5 + Math.floor(state.turn * 0.8);
+        logMsg("🌑 深淵魔女詠唱「暗影侵蝕」，對你造成 " + atk + " 點傷害！");
+        dealDamage("player", atk);
+      } else if (actionRoll < 0.7) {
+        const atk = 3 + Math.floor(state.turn * 0.5);
+        state.eShield += 4;
+        logMsg("🌑 深淵魔女施展「虛空結界」，獲得 4 護盾並造成 " + atk + " 點傷害！");
+        dealDamage("player", atk);
+      } else {
+        const atk = 7 + Math.floor(state.turn * 0.6);
+        logMsg("🔥 深淵魔女釋放「災厄隕星」，造成 " + atk + " 點猛烈重擊！");
+        dealDamage("player", atk);
+      }
+
+      updateUI();
+      if (checkGameOver()) return;
+
+      setTimeout(() => {
+        if (state.gameOver) return;
+        state.turn += 1;
+        state.pAp = 3;
+        state.pShield = 0;
+        state.playedThisTurn = [];
+        state.isPlayerTurn = true;
+        clearAltar();
+        drawCards(2);
+        document.getElementById("turnPhase").textContent = "你的回合";
+        document.getElementById("endTurnBtn").disabled = false;
+        updateUI();
+        logMsg("✨ 第 " + state.turn + " 回合開始！星力已回滿並抽取 2 張卡牌。");
+      }, 1100);
+    }
+
+    function checkGameOver() {
+      if (state.eHp <= 0) {
+        state.gameOver = true;
+        showEndModal("🏆 勝利！星界共鳴制霸", "你以華麗的元素連鎖擊敗了深淵魔女！");
+        return true;
+      }
+      if (state.pHp <= 0) {
+        state.gameOver = true;
+        showEndModal("💀 敗北... 星光黯淡", "深淵吞噬了祭壇，調整出牌順序再挑戰一次吧！");
+        return true;
+      }
+      return false;
+    }
+
+    function clearAltar() {
+      const labels = ["I", "II", "III"];
+      for (let i = 0; i < 3; i++) {
+        document.getElementById("slot" + i).innerHTML = "連鎖 " + labels[i];
+      }
+    }
+
+    function createCardHTML(card, interactive = true) {
+      const isDisabled = interactive && (state.pAp < card.cost || state.playedThisTurn.length >= 3 || !state.isPlayerTurn);
+      const disabledClass = isDisabled ? "disabled" : "";
+      const clickAttr = interactive ? `onclick="playCard('${card.uid}')"` : "";
+      const tiltAttr = interactive ? `onmousemove="tiltCard(event, this)" onmouseleave="resetTilt(this)"` : "";
+      const powerText = card.baseDmg > 0 ? `⚔️ ${card.baseDmg}` : `🛡️ 輔助`;
+
+      return `
+        <div class="card ${card.element} ${disabledClass}" ${clickAttr} ${tiltAttr}>
+          <div class="card-inner">
+            <div class="card-glare"></div>
+            <div class="card-header">
+              <span class="card-title">${card.name}</span>
+              <span class="card-cost">${card.cost}</span>
+            </div>
+            <div class="card-art">
+              ${ARTWORKS[card.art] || ""}
+              <span class="card-tag">${card.tag}</span>
+            </div>
+            <div class="card-body">
+              <div class="card-desc">${card.desc}</div>
+              <div class="card-power">
+                <span>基礎威力</span>
+                <span class="power-val">${powerText}</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function updateUI() {
+      document.getElementById("turnNum").textContent = state.turn;
+      document.getElementById("pHpText").textContent = `${state.pHp} / ${state.pMaxHp}`;
+      document.getElementById("pHpBar").style.width = `${(state.pHp / state.pMaxHp) * 100}%`;
+      document.getElementById("pAp").textContent = state.pAp;
+      document.getElementById("pShield").textContent = state.pShield;
+
+      document.getElementById("eHpText").textContent = `${state.eHp} / ${state.eMaxHp}`;
+      document.getElementById("eHpBar").style.width = `${(state.eHp / state.eMaxHp) * 100}%`;
+      document.getElementById("eShield").textContent = state.eShield;
+
+      document.getElementById("awakeBar").style.width = `${state.awakening}%`;
+      document.getElementById("awakeText").textContent = `${state.awakening}%`;
+
+      const handEl = document.getElementById("handCards");
+      handEl.innerHTML = state.hand.map(c => createCardHTML(c, true)).join("");
+    }
+
+    function logMsg(msg) {
+      document.getElementById("battleLog").innerHTML = msg;
+    }
+
+    function showFloatDmg(amount, isEnemy) {
+      const el = document.createElement("div");
+      el.className = "float-dmg";
+      el.textContent = "-" + amount;
+      const targetBox = document.getElementById(isEnemy ? "enemyBox" : "playerBox").getBoundingClientRect();
+      el.style.left = (targetBox.left + targetBox.width / 2 - 20) + "px";
+      el.style.top = (targetBox.top + 30) + "px";
+      document.body.appendChild(el);
+      setTimeout(() => el.remove(), 1000);
+    }
+
+    function tiltCard(e, card) {
+      if (card.classList.contains("disabled")) return;
+      const rect = card.getBoundingClientRect();
+      const x = (e.clientX - rect.left) / rect.width - 0.5;
+      const y = (e.clientY - rect.top) / rect.height - 0.5;
+      card.style.transform = `translateY(-16px) scale(1.06) rotateY(${x * 22}deg) rotateX(${-y * 22}deg)`;
+    }
+
+    function resetTilt(card) {
+      card.style.transform = "";
+    }
+
+    function toggleRules(show) {
+      const modal = document.getElementById("modal");
+      if (show) {
+        document.getElementById("modalTitle").textContent = "📖 玩法說明";
+        document.getElementById("modalBody").innerHTML = `
+          <p>• <strong>祭壇連鎖機制：</strong>每回合擁有 3 點星力 (AP)，最多可在中央祭壇依序打出 3 張牌。</p>
+          <p>• <strong>元素共鳴接技：</strong>留意卡片上的條件！例如先打出「熾焰」再接「星隕爆裂」，傷害會直接翻倍；先展開「潮汐」護盾再打「深淵怒濤」，可附加護盾值的額外衝擊。</p>
+          <p>• <strong>覺醒奧義解放：</strong>每次出牌累積 25% 覺醒值，達到 100% 時會直接獲得 0 費終極卡【SSR 創世終焉】！</p>
+        `;
+        const btn = document.getElementById("modalBtn");
+        btn.textContent = "繼續對決";
+        btn.onclick = () => toggleRules(false);
+        modal.classList.add("active");
+      } else {
+        modal.classList.remove("active");
+      }
+    }
+
+    function showEndModal(title, desc) {
+      document.getElementById("modalTitle").textContent = title;
+      document.getElementById("modalBody").innerHTML = `<p style="text-align:center;">${desc}</p>`;
+      const btn = document.getElementById("modalBtn");
+      btn.textContent = "再玩一局";
+      btn.onclick = () => {
+        toggleRules(false);
+        initGame();
+      };
+      document.getElementById("modal").classList.add("active");
+    }
+
+    // 啟動遊戲
+    window.onload = function () {
+      initGame();
+    };
+  </script>
+</body>
+</html>
